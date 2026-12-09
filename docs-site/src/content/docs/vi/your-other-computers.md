@@ -25,7 +25,7 @@ source:
   "#files-on-another-computer":
     "d6e1536f63b7c2d1"
   "#move-your-first-mate":
-    "a472a0b6c57ac207"
+    "1135aea5a1ce72de"
   "#keep-a-copy-on-another-computer":
     "99f32f246ccf2f87"
   "#take-over":
