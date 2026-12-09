@@ -53,9 +53,9 @@ struct PhoneReachAnother: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
-            // What the last try found sits above the field: the field keeps the keyboard's focus after a try, so
-            // Escape still closes it and another address can be typed, and iOS keeps the focused field, with what is
-            // above it, clear of an iPhone's keyboard, which would cover a line below the field.
+            // The field keeps the keyboard's focus after a try, so Escape still closes it and another address can be
+            // typed at once: a simulator shows the software keyboard even beside a hardware one, so no keyboard-up test
+            // can tell when dropping focus would be safe.
             if let said {
                 Text(said.text).font(PhoneFont.caption)
                     .foregroundStyle(said.reached ? PhoneTheme.text : PhoneTheme.warning)

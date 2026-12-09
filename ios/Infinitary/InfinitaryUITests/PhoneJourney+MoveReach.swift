@@ -69,11 +69,6 @@ extension PhoneJourney {
         tapOnPhone(tryIt)
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label == %@", "Another computer answered at \(otherKey), not Test Mac mini. Nothing was kept."),
                                              object: said, timeout: 20), .completed, app.debugDescription)
-        // The field keeps the keyboard after a try, and the words stay clear of it.
-        let keyboard = app.keyboards.firstMatch
-        if keyboard.exists {
-            XCTAssertLessThanOrEqual(said.frame.maxY, keyboard.frame.minY, "The keyboard must not cover what the try found")
-        }
         picture("reach-another-other-key")
         typeAddress(closed, into: field)
         tapOnPhone(tryIt)

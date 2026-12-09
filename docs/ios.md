@@ -208,7 +208,7 @@ A lost answer is not sent again, and the Ready list then names the phone as not 
 
 Out of reach, the computer's row on Your computer also offers **Reach <name> at another address** under the line saying it is out of reach, as a computer's own window does under its Controlling row (`docs/view.md`, "Out of reach: another address"; `PhoneReachAnother.swift`): the link opens a field, **Cancel** and **Try it** in the row, where a host alone takes port 47623 and `host:port` or `[v6]:port` stand as typed (`PhoneMoveReach.typed`).
 Try it dials that address once, pinned to the kept pin; only an address where the computer answered with that key is kept, first in the paired record's addresses ahead of every address kept before, as a move's frame orders them (`PhoneHomeMove.followed`), and the phone dials again at once.
-Another computer's key, no answer or text that names no address keeps nothing, and a line above the field says which; the field keeps the keyboard's focus after a try, so another address can be typed at once, and the line stays clear of an iPhone's keyboard.
+Another computer's key, no answer or text that names no address keeps nothing, and a line above the field says which; the field keeps the keyboard's focus after a try, so Escape still closes it and another address can be typed at once.
 From a keyboard the arrows reach the link as the page's first row, Return opens it, Return in the field tries the address, and Escape closes the field.
 Once the phone is in reach there, it gives that computer the address by `inf:devices:added-address:add` when its welcome lists `home-added-addresses`, as a window does; a lost answer is not sent again.
 
