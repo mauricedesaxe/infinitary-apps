@@ -56,8 +56,11 @@ extension PhoneJourney {
             try await pressKeyThroughHome("escape")
             XCTAssertTrue(field.waitForAbsence(timeout: 10), "Escape closes the field after a try")
             XCTAssertTrue(opener.waitForPresence(timeout: 10), app.debugDescription)
+            // Escape gives the link its focus back, so Return opens the field again.
+            try await pressKeyThroughHome("return")
+        } else {
+            tapOnPhone(opener)
         }
-        tapOnPhone(opener)
         revealForProbe(tryIt, in: page)
         try await appearances("reach-another-offer", showing: field)
 
