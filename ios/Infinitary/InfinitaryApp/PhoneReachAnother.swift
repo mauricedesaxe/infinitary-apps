@@ -17,8 +17,6 @@ struct PhoneReachAnother: View {
     @State private var trying = false
     @State private var said: (text: String, reached: Bool)?
     @FocusState private var typing: Bool
-    /// The software keyboard is up, so Try it puts it away; a hardware keyboard keeps the field's focus.
-    @State private var keyboardUp = false
     /// Closing the field gives focus back to the link once the link is drawn again.
     @State private var linkTakesFocus = false
 
@@ -27,18 +25,12 @@ struct PhoneReachAnother: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             if open { form } else { opener }
-            if let said {
-                Text(said.text).font(PhoneFont.caption)
-                    .foregroundStyle(said.reached ? PhoneTheme.text : PhoneTheme.warning)
-                    .accessibilityIdentifier("reach-another-said")
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reach-another")
         // Words about an address typed before go once the text changes.
         .onChange(of: typed) { said = nil }
-        .onPhoneKeyboard { up in keyboardUp = up }
     }
 
     private var opener: some View {
@@ -61,6 +53,14 @@ struct PhoneReachAnother: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
+            // What the last try found sits above the field: the field keeps the keyboard's focus after a try, so
+            // Escape still closes it and another address can be typed, and iOS keeps the focused field, with what is
+            // above it, clear of an iPhone's keyboard, which would cover a line below the field.
+            if let said {
+                Text(said.text).font(PhoneFont.caption)
+                    .foregroundStyle(said.reached ? PhoneTheme.text : PhoneTheme.warning)
+                    .accessibilityIdentifier("reach-another-said")
+            }
             TextField(PhoneMessages.phoneReachPlaceholder(), text: $typed)
                 .textFieldStyle(.phone).keyboardType(.URL)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -96,10 +96,7 @@ struct PhoneReachAnother: View {
 
     private func tryIt() {
         guard !trying, !typed.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        // On an iPhone the software keyboard covers the words below Try it, so it goes down before they come; with a
-        // hardware keyboard the field keeps focus, so Escape still closes it and another address can be typed.
         trying = true; said = nil
-        if keyboardUp { typing = false }
         let name = session.mac.name
         Task {
             let outcome = await session.reachAt(typed)
