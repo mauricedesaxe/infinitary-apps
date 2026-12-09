@@ -159,7 +159,7 @@ export const PHONE_PARTS = [
   { name: "take-over", test: "testTakeOverFromThePhone", photos: false },
   // Outside request #386: the phone answers a move's reach check through the test home's real core, and while out of
   // reach takes another address, kept only where the computer's own key answered (tests/helpers/phoneMoveReach.ts).
-  { name: "move-reach", test: "testMoveReachFromThePhone", photos: false, devices: ["ipad"], why: "Your computer opens as the iPad's own sheet, where Reach it at another address takes its field and words" },
+  { name: "move-reach", test: "testMoveReachFromThePhone", photos: false, keys: true, devices: ["ipad"], why: "Your computer opens as the iPad's own sheet, where Reach it at another address opens its field in the computer's row and is driven by keys" },
   // INF-4794: card pushes, from the one-sentence ask through a sealed card push the test home's real sender posts
   // to its stand-in relay, which the simulator delivers with the relay's words (a simulated push runs no
   // notification part), to the tap that brings Infinitary back.

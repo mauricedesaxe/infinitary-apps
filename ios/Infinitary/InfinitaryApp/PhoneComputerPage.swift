@@ -173,7 +173,8 @@ struct PhoneComputerPage: View {
         }.buttonStyle(PhoneRowStyle()).frame(maxWidth: .infinity, alignment: .leading)
             // With other computers kept, or a way to reach this one at another address, the page opens with the first
             // of those rows focused, so a keyboard's arrows and Return reach the list at once.
-            .onAppear { if order.count > 1 { focusedRow = order.first } }
+            // Set after the page is drawn: this Settings sheet can drop focus set in the update that draws its target.
+            .onAppear { if order.count > 1 { Task { @MainActor in focusedRow = order.first } } }
     }
 
     /// The computer shown, the list's first row: its glyph at the name's height, the name, its role, and under them

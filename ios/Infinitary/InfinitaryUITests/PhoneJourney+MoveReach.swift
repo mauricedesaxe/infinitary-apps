@@ -29,18 +29,39 @@ extension PhoneJourney {
         computerDetails()
         let section = app.otherElements["reach-another"]
         XCTAssertTrue(section.waitForPresence(timeout: 10), app.debugDescription)
-        // The offer sits in the computer's row under its out-of-reach line, and opens the field there.
+        // The offer sits in the computer's row, under its out-of-reach line and above Add another computer, and opens
+        // the field there.
         let opener = app.buttons["reach-another-open"]
         XCTAssertTrue(opener.waitForPresence(timeout: 10), app.debugDescription)
+        let page = app.scrollViews.containing(.other, identifier: "reach-another").firstMatch
+        let reachLine = page.staticTexts["contact"].firstMatch
+        let add = page.buttons["add-computer"]
+        XCTAssertTrue(reachLine.exists && add.exists, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(opener.frame.minY, reachLine.frame.maxY, "The link sits under the out-of-reach line")
+        XCTAssertLessThanOrEqual(opener.frame.maxY, add.frame.minY, "The link sits above Add another computer")
         picture("reach-another-link")
-        tapOnPhone(opener)
         let field = app.textFields["reach-another-address"]
         let tryIt = app.buttons["reach-another-try"]
-        revealForProbe(tryIt, in: app.scrollViews.containing(.other, identifier: "reach-another").firstMatch)
+        let said = app.staticTexts["reach-another-said"]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // From a keyboard (docs/keyboard.md): the page opens with the link focused, Return opens the field with
+            // focus in it, Return tries the typed address, and Escape closes the field. typeText needs the field to hold
+            // the keyboard's focus, so typing into it shows the focus landed.
+            try await pressKeyThroughHome("return")
+            XCTAssertTrue(field.waitForPresence(timeout: 10), app.debugDescription)
+            field.typeText(closed)
+            try await pressKeyThroughHome("return")
+            XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label == %@", "Nothing answered at \(closed). Nothing was kept."),
+                                                 object: said, timeout: 20), .completed, app.debugDescription)
+            try await pressKeyThroughHome("escape")
+            XCTAssertTrue(field.waitForAbsence(timeout: 10), "Escape closes the field after a try")
+            XCTAssertTrue(opener.waitForPresence(timeout: 10), app.debugDescription)
+        }
+        tapOnPhone(opener)
+        revealForProbe(tryIt, in: page)
         try await appearances("reach-another-offer", showing: field)
 
         // Another computer's key answers there, then nothing does: neither is kept, and the words say which.
-        let said = app.staticTexts["reach-another-said"]
         typeAddress(otherKey, into: field)
         tapOnPhone(tryIt)
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label == %@", "Another computer answered at \(otherKey), not Test Mac mini. Nothing was kept."),

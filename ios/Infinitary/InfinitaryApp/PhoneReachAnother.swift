@@ -17,6 +17,10 @@ struct PhoneReachAnother: View {
     @State private var trying = false
     @State private var said: (text: String, reached: Bool)?
     @FocusState private var typing: Bool
+    /// The software keyboard is up, so Try it puts it away; a hardware keyboard keeps the field's focus.
+    @State private var keyboardUp = false
+    /// Closing the field gives focus back to the link once the link is drawn again.
+    @State private var linkTakesFocus = false
 
     static let row = "reach-another-open" // i18n-exempt: a focus name, not shown
 
@@ -34,6 +38,7 @@ struct PhoneReachAnother: View {
         .accessibilityIdentifier("reach-another")
         // Words about an address typed before go once the text changes.
         .onChange(of: typed) { said = nil }
+        .onPhoneKeyboard { up in keyboardUp = up }
     }
 
     private var opener: some View {
@@ -45,6 +50,13 @@ struct PhoneReachAnother: View {
             .focusable().focused(focus, equals: Self.row)
             .onPlainKey(.return, show).onPlainKey(.space, show)
             .onPlainKey(.downArrow) { step(1) }.onPlainKey(.upArrow) { step(-1) }
+            // This Settings sheet can drop focus set in the same update that draws its target (PhoneSettingsSheet's
+            // general links), so the link and the field each take focus once they are drawn.
+            .onAppear {
+                guard linkTakesFocus else { return }
+                linkTakesFocus = false
+                Task { @MainActor in focus.wrappedValue = Self.row }
+            }
     }
 
     private var form: some View {
@@ -54,6 +66,7 @@ struct PhoneReachAnother: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.go).onSubmit(tryIt)
                 .focused($typing)
+                .onAppear { Task { @MainActor in typing = true } }
                 .onKeyPress(.escape) { close(); return .handled }
                 .accessibilityLabel(PhoneMessages.phoneReachLabel(name: session.mac.name))
                 .accessibilityIdentifier("reach-another-address")
@@ -72,19 +85,21 @@ struct PhoneReachAnother: View {
     }
 
     private func show() {
-        said = nil; open = true; typing = true
+        said = nil; open = true
     }
 
     private func close() {
         guard !trying else { return }
         open = false; said = nil; typing = false
-        focus.wrappedValue = Self.row
+        linkTakesFocus = true
     }
 
     private func tryIt() {
         guard !trying, !typed.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        // On an iPhone the keyboard covers the words below Try it, so it goes down before they come.
-        trying = true; said = nil; typing = false
+        // On an iPhone the software keyboard covers the words below Try it, so it goes down before they come; with a
+        // hardware keyboard the field keeps focus, so Escape still closes it and another address can be typed.
+        trying = true; said = nil
+        if keyboardUp { typing = false }
         let name = session.mac.name
         Task {
             let outcome = await session.reachAt(typed)
