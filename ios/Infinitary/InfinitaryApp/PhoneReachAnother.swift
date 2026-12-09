@@ -30,7 +30,7 @@ struct PhoneReachAnother: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .contain)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reach-another")
         // Words about an address typed before go once the text changes.
         .onChange(of: typed) { said = nil }
