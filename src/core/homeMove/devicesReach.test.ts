@@ -154,9 +154,8 @@ describe("your devices check the computer the first mate moves to", () => {
     ]);
     expect(ready.gaps.filter((gap) => gap.level === "blocks")).toEqual([]);
     // Each device dials only where Mac mini listens, pinned to the key Mac mini joined with; the older iPad is never asked.
-    expect(asked.map(({ device }) => device).sort()).toEqual(
-      ["air", "linux", "phone", "studio:window", "studio:work"].sort(),
-    );
+    const askedDevices = ["air", "linux", "phone", "studio:window", "studio:work"].sort();
+    expect(asked.map(({ device }) => device).sort()).toEqual(askedDevices);
     for (const each of asked) expect(each.ask).toEqual({ addresses: LISTENS, pin: MINI_PIN });
 
     // The takeover list and Look for space read the list without them, and ask no device.
@@ -169,7 +168,7 @@ describe("your devices check the computer the first mate moves to", () => {
     asked.length = 0;
     const given = "203.0.113.5:40123";
     await outgoing.ready("mini", KEEP_BOTH, given, { devices: true });
-    expect(asked.length).toBe(4);
+    expect(asked.map(({ device }) => device).sort()).toEqual(askedDevices);
     for (const each of asked)
       expect(each.ask).toEqual({ addresses: [given, ...LISTENS], pin: MINI_PIN });
 
