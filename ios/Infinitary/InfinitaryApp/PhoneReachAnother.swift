@@ -17,8 +17,8 @@ struct PhoneReachAnother: View {
     @State private var trying = false
     @State private var said: (text: String, reached: Bool)?
     @FocusState private var typing: Bool
-    /// Closing the field gives focus back to the link once the link is drawn again.
-    @State private var linkTakesFocus = false
+    /// Closing the field leaves the link holding the keyboard, until Return or Space opens it or an arrow leaves it.
+    @State private var linkHoldsKeys = false
 
     static let row = "reach-another-open" // i18n-exempt: a focus name, not shown
 
@@ -42,12 +42,18 @@ struct PhoneReachAnother: View {
             .focusable().focused(focus, equals: Self.row)
             .onPlainKey(.return, show).onPlainKey(.space, show)
             .onPlainKey(.downArrow) { step(1) }.onPlainKey(.upArrow) { step(-1) }
-            // This Settings sheet can drop focus set in the same update that draws its target (PhoneSettingsSheet's
-            // general links), so the link and the field each take focus once they are drawn.
-            .onAppear {
-                guard linkTakesFocus else { return }
-                linkTakesFocus = false
-                Task { @MainActor in focus.wrappedValue = Self.row }
+            // Removing the focused field leaves this Settings sheet with no SwiftUI focus that takes keys, and focus
+            // set on the link afterwards does not land, so the scene's native keyboard owner holds the link's keys
+            // once the field closes, as it does for the sample's Your computer. Esc stays the sheet's.
+            .background {
+                PhoneBrowsingKeys(active: linkHoldsKeys, returnOpens: true, keys: [.up, .down, .open]) { key in
+                    switch key {
+                    case .open: show()
+                    case .down: linkHoldsKeys = false; step(1)
+                    case .up: linkHoldsKeys = false; step(-1)
+                    case .left, .right, .next, .stop: break
+                    }
+                }.frame(width: 0, height: 0).accessibilityHidden(true)
             }
     }
 
@@ -85,13 +91,13 @@ struct PhoneReachAnother: View {
     }
 
     private func show() {
-        said = nil; open = true
+        said = nil; open = true; linkHoldsKeys = false
     }
 
     private func close() {
         guard !trying else { return }
         open = false; said = nil; typing = false
-        linkTakesFocus = true
+        linkHoldsKeys = true
     }
 
     private func tryIt() {
