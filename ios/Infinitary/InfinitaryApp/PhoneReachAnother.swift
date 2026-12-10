@@ -46,12 +46,12 @@ struct PhoneReachAnother: View {
             // set on the link afterwards does not land, so the scene's native keyboard owner holds the link's keys
             // once the field closes, as it does for the sample's Your computer. Esc stays the sheet's.
             .background {
-                PhoneBrowsingKeys(active: linkHoldsKeys, returnOpens: true, keys: [.up, .down, .open]) { key in
+                // The link is the page's first row, so only Down leaves it; Down hands the keys to the next row.
+                PhoneBrowsingKeys(active: linkHoldsKeys, returnOpens: true, keys: [.down, .open]) { key in
                     switch key {
                     case .open: show()
                     case .down: linkHoldsKeys = false; step(1)
-                    case .up: linkHoldsKeys = false; step(-1)
-                    case .left, .right, .next, .stop: break
+                    case .left, .right, .up, .next, .stop: break
                     }
                 }.frame(width: 0, height: 0).accessibilityHidden(true)
             }
