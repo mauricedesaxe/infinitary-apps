@@ -17,7 +17,7 @@ struct PhoneReachAnother: View {
     @State private var trying = false
     @State private var said: (text: String, reached: Bool)?
     @FocusState private var typing: Bool
-    /// Closing the field leaves the link holding the keyboard, until Return or Space opens it or an arrow leaves it.
+    /// Closing the field leaves the link holding the keyboard until Return or Space opens the field again.
     @State private var linkHoldsKeys = false
 
     static let row = "reach-another-open" // i18n-exempt: a focus name, not shown
