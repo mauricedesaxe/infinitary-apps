@@ -107,6 +107,9 @@ struct PhoneReachAnother: View {
             case .otherKey(let at): said = (PhoneMessages.phoneReachOtherKey(address: at, name: name), false)
             case .noAnswer(let at): said = (PhoneMessages.phoneReachNoAnswer(address: at), false)
             }
+            // Return submits the field, and SwiftUI takes the field's focus away on submit, so Escape would close
+            // the Settings sheet instead; once the try ends the field takes its focus back.
+            typing = true
         }
     }
 }
