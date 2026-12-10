@@ -43,16 +43,12 @@ struct PhoneReachAnother: View {
             .onPlainKey(.return, show).onPlainKey(.space, show)
             .onPlainKey(.downArrow) { step(1) }.onPlainKey(.upArrow) { step(-1) }
             // Removing the focused field leaves this Settings sheet with no SwiftUI focus that takes keys, and focus
-            // set on the link afterwards does not land, so the scene's native keyboard owner holds the link's keys
-            // once the field closes, as it does for the sample's Your computer. Esc stays the sheet's.
+            // set on any of the page's rows afterwards does not land, so the scene's native keyboard owner holds the
+            // link's keys once the field closes, as it does for the sample's Your computer. The arrows stay with the
+            // link, since moving the page's focus from there would leave nothing taking Return. Esc stays the sheet's.
             .background {
-                // The link is the page's first row, so only Down leaves it; Down hands the keys to the next row.
-                PhoneBrowsingKeys(active: linkHoldsKeys, returnOpens: true, keys: [.down, .open]) { key in
-                    switch key {
-                    case .open: show()
-                    case .down: linkHoldsKeys = false; step(1)
-                    case .left, .right, .up, .next, .stop: break
-                    }
+                PhoneBrowsingKeys(active: linkHoldsKeys, returnOpens: true, keys: [.up, .down, .open]) { key in
+                    if key == .open { show() }
                 }.frame(width: 0, height: 0).accessibilityHidden(true)
             }
     }

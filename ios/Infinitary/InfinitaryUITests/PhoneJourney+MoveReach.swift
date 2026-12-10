@@ -56,13 +56,11 @@ extension PhoneJourney {
             try await pressKeyThroughHome("escape")
             XCTAssertTrue(field.waitForAbsence(timeout: 10), "Escape closes the field after a try")
             XCTAssertTrue(opener.waitForPresence(timeout: 10), app.debugDescription)
-            // Escape gives the link the keys back: Up on the page's first row keeps them there, Down moves to the
-            // next row and Up comes back to the link, so focus lands on both rows after the field closes, and Return
-            // opens the field again.
+            // Escape gives the link the keys back, and the arrows leave them there, so Return opens the field again.
             app.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
             app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
-            app.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
             try await pressKeyThroughHome("return")
+            XCTAssertTrue(field.waitForPresence(timeout: 10), "Return on the link opens the field again after Escape and the arrows")
         } else {
             tapOnPhone(opener)
         }
