@@ -58,12 +58,7 @@ export type GitRouteHandle = {
   close: () => void;
 };
 
-/**
- * Opens a computer's git endpoint over its own sign-ins and points every
- * child it starts at it (`configureGitRoute`): the home and each computer
- * that runs work call this one function, each over its own store.
- */
-export async function openGitRoute(options: {
+type GitRouteOptions = {
   /** The endpoint's folder: its keys (emptied at each open) and the branches tasks created. */
   dir: string;
   /** The shipped credential helper (`resources/git-credential-infinitary`). */
@@ -79,7 +74,20 @@ export async function openGitRoute(options: {
    */
   packaged: boolean;
   upstream?: GitEndpointOptions["upstream"];
-}): Promise<GitRouteHandle> {
+};
+
+export function openWorkerGitRoute(options: GitRouteOptions): Promise<GitRouteHandle> {
+  return openGitRoute(options, "worker");
+}
+
+/**
+ * Opens a computer's git endpoint over its own sign-ins and points every
+ * child it starts at it (`configureGitRoute`).
+ */
+export async function openGitRoute(
+  options: GitRouteOptions,
+  place: "home" | "worker" = "home",
+): Promise<GitRouteHandle> {
   let reads: Parameters<GitRouteHandle["attach"]>[0] = { ownedBranches: () => [] };
   const { signIns } = options;
   const endpoint = await GitEndpoint.open({
@@ -96,6 +104,7 @@ export async function openGitRoute(options: {
   configureGitRoute({
     endpoint: endpoint.address,
     helper: options.helper,
+    worker: place === "worker",
     hosts: (resetHosts) => signIns.routedGitHosts(resetHosts),
     resetHosts: options.resetHosts,
     taskKey: (taskId) => endpoint.taskKey(taskId),

@@ -77,6 +77,7 @@ import {
   handOverRead,
   handoverHost,
 } from "./pictureHandover";
+import { savedGitRemoteBrief } from "./savedGitRemoteBrief";
 import { renderSideEffectSection } from "./sideEffectBrief";
 import { renderIntoLine } from "./taskInto";
 import {
@@ -600,10 +601,8 @@ export class CrewBrief {
     }
     if (deliverable === "change") sections.push([CHANGE_AUDIENCE]);
     if (deliverable === "change") {
-      if (record?.delivery?.publicationOrigin && record.branch)
-        sections.push([
-          "This task's branch has its own saved Git remote. Use git fetch and git push without a remote argument. Its branch.<branch>.remote setting names the saved remote; use that remote's default-branch tracking ref when bringing this branch up to date. Origin belongs to the project folder and may change.",
-        ]);
+      const savedRemote = await savedGitRemoteBrief(record, this.options, this.host);
+      if (savedRemote) sections.push([savedRemote]);
       if (
         taskContributesUpstream(
           record,

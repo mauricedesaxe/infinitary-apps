@@ -41,6 +41,14 @@ import {
   releaseTaskRemote,
   taskRemoteName,
 } from "./git";
+import {
+  differentReviewOrigin,
+  fetchGitReadRef,
+  fetchTrackingBranch,
+  gitReadRemoteDefaultBranch,
+  gitRemoteOrigin,
+  originIntegrationTips,
+} from "./gitReadTarget";
 import { countChangeLines, type LineTotals } from "./lineCount";
 import {
   headLandedIn,
@@ -184,9 +192,6 @@ export type WorkspaceServiceOptions = {
    */
   knownHosts?: () => readonly KnownForgeHost[];
 };
-
-/** A fetch overtaken by another fetch of the same ref runs again, this many times in all. */
-const FETCH_ATTEMPTS = 3;
 
 /** A cold online install of a large monorepo fits comfortably; a hang does not. */
 const INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
@@ -613,10 +618,8 @@ export class WorkspaceService {
       () => "",
     );
     if (!remote || remote === "origin" || remote === ".") return undefined;
-    const address = (name: string) =>
-      git(repoDir, ["ls-remote", "--get-url", "--", name]).catch(() => "");
-    const routed = await address(remote);
-    if (!routed || routed === (await address("origin"))) return undefined;
+    const routed = await differentReviewOrigin(repoDir, remote);
+    if (!routed) return undefined;
     const working = workingBranch?.trim();
     if (working) {
       const ref = `refs/remotes/${remote}/${working}`;
@@ -636,11 +639,9 @@ export class WorkspaceService {
     }
     const head = `refs/remotes/${remote}/HEAD`;
     try {
-      const declared = await git(repoDir, ["ls-remote", "--symref", "--", remote, "HEAD"], {
+      const name = await gitReadRemoteDefaultBranch(repoDir, remote, {
         timeoutMs: this.options.fetchTimeoutMs ?? REMOTE_TIMEOUT_MS,
-        env: { GIT_TERMINAL_PROMPT: "0" },
       });
-      const name = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(declared)?.[1];
       if (!name) throw new Error("The project's approved address declares no default branch.");
       await this.fetchDefaultBranch(repoDir, name, remote);
       await git(repoDir, ["symbolic-ref", head, `refs/remotes/${remote}/${name}`]);
@@ -962,14 +963,18 @@ export class WorkspaceService {
     branch: string,
     remoteName = "origin",
   ): Promise<DispatchBase> {
+    let failure: unknown;
     if (!(await resolveCommit(repo, head)))
-      await git(repo, ["fetch", "--quiet", "--no-tags", remoteName, `refs/heads/${branch}`], {
+      await fetchGitReadRef(repo, remoteName, {
+        ref: `refs/heads/${branch}`,
         timeoutMs: this.options.fetchTimeoutMs ?? REMOTE_TIMEOUT_MS,
-        env: { GIT_TERMINAL_PROMPT: "0" },
-      }).catch(() => {});
+      }).catch((cause: unknown) => {
+        failure = cause;
+      });
     if (!(await resolveCommit(repo, head)))
       throw new Error(
         `The approved version ${head} of ${branch} is not in this project and could not be fetched, so there is nothing to start from.`,
+        { cause: failure },
       );
     return { sha: head, ref: branch, fetch: "none" };
   }
@@ -1024,7 +1029,7 @@ export class WorkspaceService {
         fetch: "none",
       };
     }
-    const origin = await git(repo, ["remote", "get-url", remoteName]).catch(() => "");
+    const origin = await gitRemoteOrigin(repo, remoteName).catch(() => "");
     const name = configured ?? (await defaultBranchName(repo));
     let fetch: DispatchBase["fetch"] = fetchFirst ? "fetched" : "none";
     let fetchError: string | undefined;
@@ -1127,21 +1132,21 @@ export class WorkspaceService {
   }
 
   /**
-   * Fetches `origin`'s `branch` into `refs/remotes/origin/<branch>`. Git
-   * reads that ref before it downloads and refuses to move it when another
-   * fetch moved it meanwhile, so a dispatch a merge starts would fail that
-   * merge's refresh. The app's own fetches of one repository therefore run
-   * one at a time, and a fetch that lost to one outside the app - a
-   * crewmate's own `git fetch` in its worktree, which shares these refs -
-   * runs again, up to `FETCH_ATTEMPTS` in all. A failure that left the ref
-   * where it was is the fetch's own and throws at once.
+   * Serialize the app's fetches because Git reads the tracking ref before the download.
+   * Only a competing Git process moving that ref requires a retry (`fetchTrackingBranch`).
    */
   private async fetchDefaultBranch(
     repo: string,
     branch: string,
     remoteName = "origin",
   ): Promise<void> {
-    await this.oneFetchAtATime(repo, () => this.fetchDefaultBranchOnce(repo, branch, remoteName));
+    await this.oneFetchAtATime(repo, () =>
+      fetchTrackingBranch(repo, {
+        branch,
+        remote: remoteName,
+        timeoutMs: this.options.fetchTimeoutMs ?? REMOTE_TIMEOUT_MS,
+      }),
+    );
   }
 
   /**
@@ -1156,31 +1161,6 @@ export class WorkspaceService {
       await run;
     } finally {
       if (this.fetchQueues.get(key) === run) this.fetchQueues.delete(key);
-    }
-  }
-
-  private async fetchDefaultBranchOnce(
-    repo: string,
-    branch: string,
-    remoteName: string,
-  ): Promise<void> {
-    const tracking = `refs/remotes/${remoteName}/${branch}`;
-    for (let attempt = 1; ; attempt++) {
-      const before = await resolveCommit(repo, tracking);
-      try {
-        await git(
-          repo,
-          ["fetch", "--quiet", "--no-tags", remoteName, `+refs/heads/${branch}:${tracking}`],
-          {
-            timeoutMs: this.options.fetchTimeoutMs ?? REMOTE_TIMEOUT_MS,
-            env: { GIT_TERMINAL_PROMPT: "0" },
-          },
-        );
-        return;
-      } catch (caught) {
-        const moved = (await resolveCommit(repo, tracking)) !== before;
-        if (!moved || attempt >= FETCH_ATTEMPTS) throw caught;
-      }
     }
   }
 
@@ -1758,14 +1738,12 @@ async function trackedIntegrationRefs(
 ): Promise<string[]> {
   const { repoDir, branch } = workspace;
   const taskRemoteRefs = new Set<string>();
-  const candidates = new Set<string>();
+  const defaults = { defaultBranch: await defaultBranchName(repoDir), taskBranch: branch };
+  const candidates = new Set(await originIntegrationTips(repoDir, defaults));
   // What the home sent this computer's default workspace is where its tasks
   // started, so it is merged work, not the task's.
   candidates.add(SEEDED_REF);
   candidates.add(OLDER_SEEDED_REF);
-  // The local default branch is where a local merge lands (`landTaskWork`),
-  // whichever branch the folder has checked out.
-  candidates.add(`refs/heads/${await defaultBranchName(repoDir)}`);
   const into = workingBranch?.trim();
   if (into) candidates.add(`refs/heads/${into}`);
 

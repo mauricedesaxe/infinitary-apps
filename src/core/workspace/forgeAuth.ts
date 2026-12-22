@@ -1,5 +1,18 @@
 import { forgeOf, forgePlace, GITHUB_COM, type KnownForgeHost } from "@shared/forge";
 import { signInHost, signsInTo } from "@shared/forgeKinds";
+import { workerGitHubReadBase } from "../hostEnv";
+
+const REGEXP_META = /[.*+?^${}()|[\]\\]/g;
+const AUTH_FAILED = /Authentication failed for/i;
+const USERNAME_UNREAD = /could not read Username for/i;
+const PROMPTS_DISABLED = /terminal prompts disabled/i;
+
+function gitErrorLines(caught: unknown): string[] {
+  if (!caught || typeof caught !== "object") return [];
+  return ["stderr" in caught && caught.stderr, "message" in caught && caught.message]
+    .filter((part): part is string => typeof part === "string")
+    .flatMap((part) => part.split("\n"));
+}
 
 /** A host refusal that the app's own sign-in for that host can recover. */
 export class ForgeAuthRequiredError extends Error {
@@ -40,26 +53,18 @@ export function forgeAuthRequired(
     !known.some((entry) => entry.host === where.host && entry.kind === where.kind)
   )
     return undefined;
-  const failure = caught as { stderr?: unknown; message?: unknown };
-  const message = [failure?.stderr, failure?.message]
-    .filter((part): part is string => typeof part === "string")
-    .join("\n");
-  const host = where.host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  // The host's own address, or the app's git endpoint's for it
-  // (`gitEndpoint/`), which git names when the host refused the sign-in the
-  // endpoint added.
-  const https = new RegExp(
-    `(?:https://(?:[^\\s/'@]+@)?${host}(?::\\d+)?|http://127\\.0\\.0\\.1:\\d+/forge/${host})(?:/|['"\\s])`,
-    "i",
-  );
-  // No credential helper answers a host the app signs in to but has no
-  // sign-in for yet, and git may not ask the person.
-  const unableToPrompt =
-    /could not read Username for/i.test(message) &&
-    https.test(message) &&
-    /terminal prompts disabled/i.test(message);
-  const rejectedCredential = /Authentication failed for/i.test(message) && https.test(message);
-  if (!unableToPrompt && !rejectedCredential) return undefined;
+  const host = where.host.replace(REGEXP_META, "\\$&");
+  const direct = new RegExp(`https://(?:[^\\s/'@]+@)?${host}(?::\\d+)?(?:/|['"\\s])`, "i");
+  const endpoint = new RegExp(`http://127\\.0\\.0\\.1:\\d+/forge/${host}(?:/|['"\\s])`, "i");
+  const workerRoute = where.host === GITHUB_COM && workerGitHubReadBase();
+  const refused = gitErrorLines(caught).some((line) => {
+    // On a signed-in worker, direct HTTPS never tried the app's sign-in. A
+    // prompt at loopback likewise means git could not supply its local key.
+    if (workerRoute) return AUTH_FAILED.test(line) && line.includes(`'${workerRoute}`);
+    if (!direct.test(line) && !endpoint.test(line)) return false;
+    return AUTH_FAILED.test(line) || (USERNAME_UNREAD.test(line) && PROMPTS_DISABLED.test(line));
+  });
+  if (!refused) return undefined;
   const place = forgePlace(where) ?? where.host;
   return new ForgeAuthRequiredError(
     `${place} requires sign-in to fetch this project.`,

@@ -1,5 +1,6 @@
 import { delimiter, win32 } from "node:path";
 import { SETTING_PREFIXES } from "../shared/envSettings";
+import { GITHUB_COM } from "../shared/forge";
 import { hostPlatform } from "./platform";
 import { DEV_STARTER_SETTING } from "./update/devStarter";
 import { installerDirs, type LoginShellMiss, readLoginShellPath } from "./userBin";
@@ -253,8 +254,8 @@ function settingsSearchPath(
  *     app's sign-in alone (`ForgeSignIns.gitHosts`), so neither the
  *     keychain's helper nor another program's sign-in answers for one the
  *     app has no sign-in to yet, and git fails at once instead.
- *   Every other host keeps the person's own helpers; an SSH origin is the
- *   person's own agent, untouched.
+ *   Every other host keeps the person's own helpers. The worker's managed
+ *   GitHub reads choose their endpoint separately; other SSH uses the person's agent.
  * - `CARGO_NET_GIT_FETCH_WITH_CLI=true`, so Cargo fetches with git, and so
  *   through the same route, instead of its own library.
  *
@@ -271,6 +272,8 @@ export type GitRoute = {
   endpoint: string;
   /** The shipped credential helper's path. */
   helper: string;
+  /** Worker checkouts may use the endpoint for GitHub SSH reads too. */
+  worker?: boolean;
   /**
    * Of the hosts `resetHosts` read, those git reaches through the endpoint:
    * each with a sign-in here. Given that reading, so one spawn reads the
@@ -316,6 +319,13 @@ function configEntry(key: string, value: string): string {
 function helperCommand(path: string): string {
   const posix = path.replace(/\\/g, "/").replace(/(["\\$`])/g, "\\$1");
   return `!sh "${posix}"`;
+}
+
+/** The worker's GitHub read base exists only while it has its own app sign-in. */
+export function workerGitHubReadBase(): string | undefined {
+  const route = gitRoute;
+  if (!route?.worker || !route.hosts(route.resetHosts()).includes(GITHUB_COM)) return undefined;
+  return `${route.endpoint}/forge/${GITHUB_COM}/`;
 }
 
 /** The `GIT_CONFIG_PARAMETERS` entries of the app's git route (see `configureGitRoute`). */

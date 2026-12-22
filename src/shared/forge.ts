@@ -51,6 +51,22 @@ const PUBLIC_HOSTS: Record<string, ForgeKind> = {
 /** github.com: the one GitHub host the app's own GitHub sign-in (the code) is for. */
 export const GITHUB_COM = "github.com";
 
+const GITHUB_SSH =
+  /^(?:git@github\.com:|ssh:\/\/git@(?:github\.com(?::22)?|ssh\.github\.com:443)\/)/i;
+
+const GITHUB_REPOSITORY = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
+
+const TRAILING_SLASHES = /\/+$/;
+
+/** A standard SSH address for a repository on GitHub's public service. */
+export function githubSshRepository(origin: string): string | undefined {
+  const raw = origin.trim();
+  const prefix = GITHUB_SSH.exec(raw);
+  if (!prefix) return undefined;
+  const path = raw.slice(prefix[0].length).replace(TRAILING_SLASHES, "");
+  return GITHUB_REPOSITORY.test(path) ? path : undefined;
+}
+
 /**
  * The kinds whose proposed change is a numbered request the app opens,
  * reads and merges through the host's API, with readiness and a kept merge
@@ -254,6 +270,8 @@ export function sameRequestLink(
 }
 
 function locate(raw: string): { host: string; path: string; ssh: boolean } | undefined {
+  const github = githubSshRepository(raw);
+  if (github) return { host: GITHUB_COM, path: github, ssh: true };
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
     let url: URL;
     try {

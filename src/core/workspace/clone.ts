@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { git } from "./git";
+import { gitReadAddress } from "./gitReadTarget";
 
 /** Git never waits on a terminal nobody sees. */
 export const NO_PROMPT = { GIT_TERMINAL_PROMPT: "0" } as const;
@@ -17,7 +18,10 @@ export type Cloned = { empty: boolean };
  * first reads it and changing nothing: throws as that read would.
  */
 export async function originAnswers(origin: string, cwd: string, timeoutMs: number): Promise<void> {
-  await git(cwd, ["ls-remote", "--symref", "--", origin, "HEAD"], { timeoutMs, env: NO_PROMPT });
+  await git(cwd, ["ls-remote", "--symref", "--", gitReadAddress(origin), "HEAD"], {
+    timeoutMs,
+    env: NO_PROMPT,
+  });
 }
 
 /**
@@ -46,7 +50,9 @@ export async function cloneProject(
     // origin with no commit to read is answered empty or refused below,
     // before anything is fetched. "--" so an origin starting with "-" can
     // never be read as a git option.
-    const head = await git(dirname(dir), ["ls-remote", "--symref", "--", origin, "HEAD"], remote);
+    const address = gitReadAddress(origin);
+    const target = address === origin ? "origin" : address;
+    const head = await git(dirname(dir), ["ls-remote", "--symref", "--", address, "HEAD"], remote);
     const format = objectFormatOf(/^([0-9a-f]+)\s+HEAD$/m.exec(head)?.[1]);
     // Stated either way, so a git that makes SHA-256 repositories by default
     // still clones a SHA-1 project.
@@ -54,19 +60,12 @@ export async function cloneProject(
     await git(dir, ["remote", "add", "--", "origin", origin]);
     const name = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(head)?.[1];
     if (!name) {
-      if ((await git(dir, ["ls-remote", "--heads", "origin"], remote)) === "")
-        return { empty: true };
+      if ((await git(dir, ["ls-remote", "--heads", target], remote)) === "") return { empty: true };
       throw noDefaultBranch();
     }
     await git(
       dir,
-      [
-        "fetch",
-        "--quiet",
-        "--no-tags",
-        "origin",
-        `+refs/heads/${name}:refs/remotes/origin/${name}`,
-      ],
+      ["fetch", "--quiet", "--no-tags", target, `+refs/heads/${name}:refs/remotes/origin/${name}`],
       remote,
     );
     await git(dir, ["symbolic-ref", "HEAD", `refs/heads/${name}`]);

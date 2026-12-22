@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "worker-github-ssh-fetch",
+      "kind": "fix",
+      "area": "devices",
+      "title": "GitHub projects use your existing sign-in on another computer",
+      "body": "On another computer, tasks use its existing GitHub sign-in to check out projects and fetch and push their branches, even when a project has an SSH address. The saved project address stays the same.",
+      "noPicture": "Task preparation uses the existing screens; no view or control changes.",
+      "noDocsSite": "Infinitary uses the existing project address and GitHub sign-in controls without a new setup step.",
+      "provenance": { "origin": "change", "covers": [] }
+    }
+  ],
+  "exclusions": []
+}

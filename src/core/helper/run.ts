@@ -67,7 +67,7 @@ import { ownFirewallLook } from "../devices/firewall";
 import { HomeLink, type HomeLinkState } from "../devices/homeLink";
 import { JoinedHome } from "../devices/joinedHome";
 import { FileReach, protectedPlaces } from "../files/fileReach";
-import { type GitRouteHandle, openGitRoute } from "../forge/gitEndpoint/openGitRoute";
+import { type GitRouteHandle, openWorkerGitRoute } from "../forge/gitEndpoint/openGitRoute";
 import { HOME_ARRIVING_DIR, IncomingHomeMove } from "../homeMove/arriving";
 import { JOIN_SAVE_MS, joinNotedBeside } from "../homeMove/joinHere";
 import { takeSignInsLeftHere } from "../homeMove/leavingSignIns";
@@ -393,7 +393,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     held: async () => (await signingIn()).forges,
   });
   const gitRoute: Promise<GitRouteHandle> | undefined = options.gitHelper
-    ? openGitRoute({
+    ? openWorkerGitRoute({
         dir: join(dataDir, "git-endpoint"),
         helper: options.gitHelper,
         signIns: gitSource,
@@ -991,9 +991,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         return updates.progress();
       }
       if (channel === PLACEMENT_FACTS_ORDER) {
-        return answerPlacementFacts(args, dataDir, () =>
-          signingIn().then((held) => held.host.list()),
-        );
+        await Promise.resolve(gitRoute).catch(() => undefined);
+        return answerPlacementFacts(args, dataDir, async () => (await signingIn()).host.list());
       }
       if (channel === LOAD_ORDER) return answerLoad(args);
       if (channel === LEFT_BEHIND_ORDER) {

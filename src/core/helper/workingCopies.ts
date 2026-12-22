@@ -58,6 +58,7 @@ import {
   type WorkspaceService,
   type WorkspaceServiceOptions,
 } from "../workspace/workspaceService";
+import { keepWorkerTaskRemote, workerTaskRemote } from "./taskRemotes";
 
 /** A clone's folder name here, by the origin it was cloned from. */
 function cloneKey(origin: string): string {
@@ -338,36 +339,7 @@ export class WorkingCopies {
       if (project && !base) {
         const existing = await this.workspaceOf(task);
         if (existing?.branch && (!branch || branch === existing.branch)) {
-          const read = (key: string) => git(existing.cwd, ["config", "--get", key]).catch(() => "");
-          const routed = async () => {
-            const fetch = (await read(`branch.${existing.branch}.remote`)) || "origin";
-            const push =
-              (await read(`branch.${existing.branch}.pushRemote`)) ||
-              (await read("remote.pushDefault")) ||
-              fetch;
-            const fetchURLs = await git(existing.cwd, ["remote", "get-url", "--all", fetch]);
-            const pushURLs = await git(existing.cwd, [
-              "remote",
-              "get-url",
-              "--push",
-              "--all",
-              push,
-            ]);
-            const rewritten = (url: string) =>
-              git(existing.cwd, ["ls-remote", "--get-url", "--", url]);
-            return (
-              fetchURLs === (await rewritten(project.origin)) &&
-              (pushURLs === (project.pushOrigin ?? project.origin) ||
-                pushURLs === (await rewritten(project.pushOrigin ?? project.origin)))
-            );
-          };
-          if (!(await routed().catch(() => false))) {
-            await inheritWorktreeRemotes(existing.repoDir, existing.cwd, project, existing.branch);
-            if (!(await routed()))
-              throw new Error(
-                "The working copy's fetch and push do not use the approved project route.",
-              );
-          }
+          await keepWorkerTaskRemote({ ...existing, branch: existing.branch }, project);
           await this.forgetSavedNames(existing.repoDir);
           // A copy made before branches were noted here keeps the one it was made on.
           if (branch || !(await this.branchNote(task)))
@@ -392,7 +364,7 @@ export class WorkingCopies {
         checked(task),
         repo?.dir,
         base ?? startAt,
-        project?.pushOrigin ? project : undefined,
+        workerTaskRemote(project),
         branch,
         workingBranch,
       );
@@ -925,8 +897,9 @@ export class WorkingCopies {
   ): Promise<WorkOrderResponse<"inf:working-copy:move-in">> {
     const { task, project, seed, head } = request;
     return this.serial(task, async () => {
-      const remote = project && "origin" in project && project.pushOrigin ? project : undefined;
-      checkPushOrigin(remote);
+      const source = project && "origin" in project ? project : undefined;
+      checkPushOrigin(source);
+      const remote = workerTaskRemote(source);
 
       const repoDir = !project
         ? await this.workspace.ensureDefaultRepo()

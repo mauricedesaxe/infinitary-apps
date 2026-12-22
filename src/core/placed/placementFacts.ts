@@ -21,6 +21,7 @@ import { hostPlatform, thisDeviceSystem } from "../platform";
 import { onSearchPath } from "../userBin";
 import { forgeAuthRequired } from "../workspace/forgeAuth";
 import { git } from "../workspace/git";
+import { gitReadAddress } from "../workspace/gitReadTarget";
 
 /** Where Windows keeps its MachineGuid, which every account may read. */
 const WINDOWS_CRYPTOGRAPHY_KEY = "HKLM\\SOFTWARE\\Microsoft\\Cryptography";
@@ -149,7 +150,7 @@ export async function readPlacementFacts(
       // No clone, fetch, copied sign-ins, or generic signed-in inference.
       // The existing git runner supplies this computer's own forge sign-in.
       // A transport failure remains unknown; it is not proof of lost access.
-      await git(cwd, ["ls-remote", "--", request.origin, "HEAD"], {
+      await git(cwd, ["ls-remote", "--", gitReadAddress(request.origin), "HEAD"], {
         env: { GIT_TERMINAL_PROMPT: "0" },
         signal: limit,
       });

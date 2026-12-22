@@ -610,6 +610,7 @@
         "!src/core/placed/placedMoveLetGo.test.ts",
         "!src/core/placed/placedMoveKeeps.test.ts",
         "!src/core/placed/placedMoveSoak.test.ts",
+        "!src/core/helper/workerGitReads.integration.test.ts",
         "!src/core/helper/workingCopies.test.ts",
         "!src/core/folderMove/copy.test.ts",
         "!src/core/folderMove/move.test.ts",
